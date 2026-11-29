@@ -1,0 +1,12 @@
+.gitignore
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.log
+.idea/
