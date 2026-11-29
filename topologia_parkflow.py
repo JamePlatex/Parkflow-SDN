@@ -15,14 +15,16 @@ CA_PATH = os.environ.get("IOT_CA_PATH", os.path.abspath("AmazonRootCA1.pem"))
 SENSOR_INTERVAL = os.environ.get("SENSOR_INTERVAL", "5")
 SENSOR_ONCE = os.environ.get("SENSOR_ONCE", "").strip().lower() in {"1", "true", "yes"}
 SENSOR_FLIP_PROB = os.environ.get("SENSOR_FLIP_PROB", "0.3")
+SENSOR_GATEWAY = "192.168.10.129"
+SENSOR_SUBNET = "192.168.10.128/28"
 
 # Inventario de sensores simulados (cada entrada crea un nodo real aislado en Mininet)
 SENSORES = [
-    {"nombre": "s_1_1_1", "cliente": "1", "sede": "1", "sensor_id": "1", "ap": "ap1", "ip": "10.0.0.11/24", "mac": "00:00:00:00:01:01"},
-    {"nombre": "s_1_1_2", "cliente": "1", "sede": "1", "sensor_id": "2", "ap": "ap1", "ip": "10.0.0.12/24", "mac": "00:00:00:00:01:02"},
-    {"nombre": "s_1_1_3", "cliente": "1", "sede": "1", "sensor_id": "3", "ap": "ap1", "ip": "10.0.0.13/24", "mac": "00:00:00:00:01:03"},
-    {"nombre": "s_1_1_4", "cliente": "1", "sede": "1", "sensor_id": "4", "ap": "ap2", "ip": "10.0.0.14/24", "mac": "00:00:00:00:01:04"},
-    {"nombre": "s_1_1_5", "cliente": "1", "sede": "1", "sensor_id": "5", "ap": "ap2", "ip": "10.0.0.15/24", "mac": "00:00:00:00:01:05"},
+    {"nombre": "s_1_1_1", "cliente": "1", "sede": "1", "sensor_id": "1", "ap": "ap1", "ip": "192.168.10.138/28", "mac": "00:00:00:00:01:01"},
+    {"nombre": "s_1_1_2", "cliente": "1", "sede": "1", "sensor_id": "2", "ap": "ap1", "ip": "192.168.10.139/28", "mac": "00:00:00:00:01:02"},
+    {"nombre": "s_1_1_3", "cliente": "1", "sede": "1", "sensor_id": "3", "ap": "ap1", "ip": "192.168.10.140/28", "mac": "00:00:00:00:01:03"},
+    {"nombre": "s_1_1_4", "cliente": "1", "sede": "1", "sensor_id": "4", "ap": "ap2", "ip": "192.168.10.141/28", "mac": "00:00:00:00:01:04"},
+    {"nombre": "s_1_1_5", "cliente": "1", "sede": "1", "sensor_id": "5", "ap": "ap2", "ip": "192.168.10.142/28", "mac": "00:00:00:00:01:05"},
 ]
 
 
@@ -98,12 +100,47 @@ def iniciar_topologia():
         nodos_sensores.append((host, cfg))
 
     info("*** Configurando salida NAT hacia AWS IoT Core\n")
-    net.addNAT(ip="10.0.0.254/24", connect=True).configDefault()
+    nat = net.addNAT(ip=f"{SENSOR_GATEWAY}/28", connect=True)
+    nat.configDefault()
 
     net.start()
 
     procesos = []
     try:
+        default_route = nat.cmd("ip -4 route show default").strip()
+        route_parts = default_route.split()
+        if "dev" not in route_parts:
+            raise RuntimeError(f"El nodo NAT no tiene ruta IPv4 por defecto: {default_route or 'vacía'}")
+        external_interface = route_parts[route_parts.index("dev") + 1]
+        nat_interface = nat.defaultIntf().name
+
+        nat_rules = (
+            f"iptables -t nat -C POSTROUTING -s {SENSOR_SUBNET} -o {shlex.quote(external_interface)} "
+            f"-j MASQUERADE 2>/dev/null || iptables -t nat -I POSTROUTING 1 -s {SENSOR_SUBNET} "
+            f"-o {shlex.quote(external_interface)} -j MASQUERADE",
+            f"iptables -C FORWARD -i {shlex.quote(nat_interface)} -o {shlex.quote(external_interface)} "
+            f"-s {SENSOR_SUBNET} -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i "
+            f"{shlex.quote(nat_interface)} -o {shlex.quote(external_interface)} -s {SENSOR_SUBNET} -j ACCEPT",
+            f"iptables -C FORWARD -i {shlex.quote(external_interface)} -o {shlex.quote(nat_interface)} "
+            f"-d {SENSOR_SUBNET} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null "
+            f"|| iptables -I FORWARD 1 -i {shlex.quote(external_interface)} "
+            f"-o {shlex.quote(nat_interface)} -d {SENSOR_SUBNET} "
+            "-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
+        )
+        for rule in nat_rules:
+            result = nat.cmd(f"({rule}) && echo __NAT_RULE_DONE__")
+            if "__NAT_RULE_DONE__" not in result:
+                raise RuntimeError(f"No se pudo instalar una regla de salida NAT: {result.strip()}")
+
+        for host, cfg in nodos_sensores:
+            host.cmd(f"ip route replace default via {SENSOR_GATEWAY}")
+            ruta_default = host.cmd("ip -4 route show default").strip()
+            if f"via {SENSOR_GATEWAY}" not in ruta_default:
+                raise RuntimeError(
+                    f"No se pudo configurar la ruta por defecto de {cfg['nombre']}: "
+                    f"{ruta_default or 'sin ruta por defecto'}"
+                )
+
         info("*** Iniciando firmware simulado en cada sensor individual\n")
         for host, cfg in nodos_sensores:
             host.cmd("echo 'nameserver 8.8.8.8' > /etc/resolv.conf")

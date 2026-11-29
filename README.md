@@ -174,6 +174,12 @@ La topología entra en la CLI de Mininet. `pingall` permite probar conectividad
 entre hosts; `exit` detiene la simulación. La salida de cada publicador se
 guarda en `/tmp/s_1_1_1.log` a `/tmp/s_1_1_5.log`. Estos archivos permiten
 diagnosticar fallos de conexión MQTT.
+Al iniciar, la topología asigna al nodo NAT `192.168.10.129/28` y configura
+`192.168.10.129` como ruta por defecto de cada sensor. Los sensores usan las
+direcciones `192.168.10.138/28` a `192.168.10.142/28`. También detecta la
+interfaz externa del NAT y añade reglas `MASQUERADE`/`FORWARD` para esta
+subred, de modo que no dependa de las reglas predeterminadas de Mininet para
+`10.0.0.0/8`.
 
 Para enviar un único evento por sensor, se define `SENSOR_ONCE=1` antes de la
 ejecución y se añade `SENSOR_ONCE` a la lista de variables preservadas por
