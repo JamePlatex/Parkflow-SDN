@@ -71,36 +71,42 @@ sudo apt update
 sudo apt install mininet openvswitch-switch python3-venv
 ```
 
-Ryu 4.34 se instaló en un entorno virtual que usa Python 3.9. Comprueba que ese
-intérprete está disponible:
+Ryu 4.34 se instaló en un entorno virtual que usa Python 3.9. En Ubuntu 24.04
+(incluido Pop!_OS 24.04), Python 3.9 no viene instalado por defecto. Añade el
+PPA de Deadsnakes e instala el intérprete y el módulo `venv` específico de esa
+versión:
 
 ```bash
+sudo apt update
+sudo apt install software-properties-common
+sudo add-apt-repository ppa:deadsnakes/ppa
+sudo apt update
+sudo apt install python3.9 python3.9-venv
 python3.9 --version
 ```
 
-Si no está instalado, instala Python 3.9 y su módulo `venv` desde una fuente
-compatible con tu versión de Ubuntu antes de continuar. No uses el Python 3.12
-del sistema para este entorno: Ryu 4.34 y sus dependencias antiguas pueden no
-ser compatibles.
+El último comando debe mostrar una versión `Python 3.9.x`. No reemplaces ni
+modifiques el Python predeterminado del sistema: se invoca explícitamente
+`python3.9` para crear el entorno aislado que usa Ryu.
 
-Crea y activa el entorno virtual con acceso a los paquetes del sistema. Esto
-permite que el entorno utilice Mininet, instalado mediante `apt`:
+Desde la carpeta del repositorio, crea y activa el entorno virtual con acceso a
+los paquetes del sistema. Esa opción permite que el entorno use Mininet,
+instalado mediante `apt`. Después instala Ryu y el SDK de AWS:
 
 ```bash
 python3.9 -m venv --system-site-packages .venv
 source .venv/bin/activate
+python --version
 python -m pip install --upgrade pip
 python -m pip install "ryu==4.34" awsiotsdk
 ```
 
 `ryu-manager` queda instalado dentro de `.venv`; activa el entorno en cada
-terminal nueva antes de ejecutarlo. Comprueba la instalación:
+terminal nueva antes de ejecutarlo. Verifica que Ryu y Mininet estén disponibles:
 
 ```bash
-python -c "from mininet.net import Mininet; print('Mininet disponible')"
-python --version
-python -m pip show ryu
 ryu-manager --version
+python -c "from mininet.net import Mininet; print('Mininet disponible')"
 ```
 
 La versión usada en este repositorio es Python 3.9 y Ryu 4.34. Si `.venv` ya
