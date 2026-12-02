@@ -71,29 +71,43 @@ sudo apt update
 sudo apt install mininet openvswitch-switch python3-venv
 ```
 
-Se crea y activa un entorno virtual con acceso a los paquetes del sistema. Esto
-permite que el entorno utilice la instalación de Mininet realizada mediante
-`apt`:
+Ryu 4.34 se instaló en un entorno virtual que usa Python 3.9. Comprueba que ese
+intérprete está disponible:
 
 ```bash
-python3 -m venv --system-site-packages .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install awsiotsdk
+python3.9 --version
 ```
 
-Ryu debe instalarse en un entorno compatible con la versión de Python utilizada,
-siguiendo las instrucciones oficiales de instalación. La disponibilidad de
-ambos programas puede comprobarse desde el entorno:
+Si no está instalado, instala Python 3.9 y su módulo `venv` desde una fuente
+compatible con tu versión de Ubuntu antes de continuar. No uses el Python 3.12
+del sistema para este entorno: Ryu 4.34 y sus dependencias antiguas pueden no
+ser compatibles.
+
+Crea y activa el entorno virtual con acceso a los paquetes del sistema. Esto
+permite que el entorno utilice Mininet, instalado mediante `apt`:
+
+```bash
+python3.9 -m venv --system-site-packages .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install "ryu==4.34" awsiotsdk
+```
+
+`ryu-manager` queda instalado dentro de `.venv`; activa el entorno en cada
+terminal nueva antes de ejecutarlo. Comprueba la instalación:
 
 ```bash
 python -c "from mininet.net import Mininet; print('Mininet disponible')"
+python --version
+python -m pip show ryu
 ryu-manager --version
 ```
 
-Si `.venv` ya existe, no es necesario recrearla. Basta con ubicarse en el
-directorio del repositorio y ejecutar `source .venv/bin/activate` al abrir cada
-terminal nueva.
+La versión usada en este repositorio es Python 3.9 y Ryu 4.34. Si `.venv` ya
+existe, no es necesario recrearla ni reinstalar los paquetes: basta con ubicarse
+en el directorio del repositorio y ejecutar `source .venv/bin/activate` al
+abrir cada terminal nueva. La topología también necesita Mininet accesible en
+ese entorno; por eso se crea con `--system-site-packages`.
 
 ## Configuración de AWS y de los IDs
 
